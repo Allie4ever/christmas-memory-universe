@@ -482,12 +482,9 @@ function threeRenderer(T, stage, particles, ornaments) {
 }
 
 async function loadThree() {
-  // Prefer a vendored copy when it is included in a deployment.
-  try {
-    return await import(new URL('../vendor/three.module.js', import.meta.url));
-  } catch {
-    return import('https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js');
-  }
+  const local = document.querySelector('meta[name="cmu-three"]')?.content;
+  if (local) return import(new URL(local, document.baseURI));
+  return import('https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js');
 }
 
 export function mountScene(stage, settings, onPhoto) {
@@ -503,7 +500,7 @@ export function mountScene(stage, settings, onPhoto) {
   let last = 0, fpsFrames = 0, fpsTime = 0;
   let pointers = new Map(), moved = false, lastDistance = 0;
 
-  if (!new URLSearchParams(location.search).has('offline')) {
+  if (!document.documentElement.hasAttribute('data-standalone') && !new URLSearchParams(location.search).has('offline')) {
     loadThree().then(T => {
       const fallback = engine;
       engine = threeRenderer(T, stage, particles, ornaments);
@@ -545,7 +542,7 @@ export function mountScene(stage, settings, onPhoto) {
   requestAnimationFrame(frame);
 
   function pick(x, y) {
-    for (const p of engine.projections.toReversed()) {
+    for (const p of [...engine.projections].reverse()) {
       const dx = x - p.x, dy = y - p.y;
       const cosine = Math.cos(p.angle), sine = Math.sin(p.angle);
       if (Math.abs(dx * cosine + dy * sine) < p.w / 2 + 4 && Math.abs(-dx * sine + dy * cosine) < p.h / 2 + 4) return p.index;

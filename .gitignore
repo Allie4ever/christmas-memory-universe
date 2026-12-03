@@ -15,3 +15,4 @@ reference-video/
 *.mp3
 *.zip
 .DS_Store
+preview/

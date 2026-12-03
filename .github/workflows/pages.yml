@@ -20,7 +20,26 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
-      - run: npm run build
+      - name: Bundle Three.js and build
+        run: |
+          npm pack three@0.179.1 --ignore-scripts --pack-destination "$RUNNER_TEMP" --silent
+          mkdir "$RUNNER_TEMP/cmu-three"
+          tar -xzf "$RUNNER_TEMP/three-0.179.1.tgz" -C "$RUNNER_TEMP/cmu-three"
+          CMU_THREE_PACKAGE="$RUNNER_TEMP/cmu-three/package" npm run build
+      - name: Run Chromium smoke tests
+        run: |
+          npm install --prefix "$RUNNER_TEMP/cmu-browser" --no-package-lock --no-save playwright@1.55.0
+          node "$RUNNER_TEMP/cmu-browser/node_modules/playwright/cli.js" install --with-deps chromium
+          CMU_PLAYWRIGHT="$RUNNER_TEMP/cmu-browser/node_modules/playwright/index.mjs" node scripts/browser-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-sample-previews
+          path: |
+            preview/*.png
+            preview/browser-results.txt
+          if-no-files-found: ignore
+          retention-days: 14
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

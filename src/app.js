@@ -14,6 +14,7 @@ const opening = byId('opening'), photoModal = byId('photo-modal'), editor = byId
 const letterModal = byId('letter-modal'), importModal = byId('import-modal'), audio = byId('audio');
 const query = new URLSearchParams(location.search);
 const offline = query.has('offline');
+const standalone = document.documentElement.hasAttribute('data-standalone');
 const mediaUrls = new Map();
 let album = newAlbum();
 let viewGift = query.has('gift') || offline;
@@ -36,7 +37,8 @@ function setGift(value, historyMode = 'replaceState') {
   const url = new URL(location.href);
   if (value) url.searchParams.set('gift', '');
   else url.searchParams.delete('gift');
-  if (!offline) history[historyMode](null, '', url);
+  if (!offline && standalone && location.protocol === 'file:') history[historyMode]({ gift: value }, '');
+  else if (!offline) history[historyMode]({ gift: value }, '', url);
 }
 
 function updateSettings() {
@@ -453,6 +455,7 @@ function movePhoto(id, delta) {
 async function replacePhoto(photo, file) {
   if (!file || busy) return;
   busy = true;
+  status('Preparing replacement photo…');
   try {
     const prepared = await preparePhoto(file);
     const index = album.photos.findIndex(current => current.id === photo.id);
@@ -462,6 +465,7 @@ async function replacePhoto(photo, file) {
     updatePhotos();
     renderPhotoList(photo.id);
     await persist();
+    status('Photo replaced.');
   } catch (error) {
     status(error.message);
   } finally {
@@ -517,7 +521,11 @@ async function importFile(file) {
   result.textContent = 'Checking album…';
   try {
     const next = await unpackAlbum(file, value => { progress.value = value; }, verifyImportedPhoto);
-    await persist(next);
+    try {
+      await persist(next);
+    } catch (error) {
+      if (!standalone) throw error;
+    }
     album = next;
     progress.value = 100;
     updateSettings();
@@ -646,7 +654,7 @@ dropzone.addEventListener('drop', event => {
   dropzone.classList.remove('over');
   addPhotos(event.dataTransfer.files);
 });
-window.addEventListener('popstate', () => setGift(new URLSearchParams(location.search).has('gift') || offline));
+window.addEventListener('popstate', event => setGift(event.state?.gift ?? (new URLSearchParams(location.search).has('gift') || offline)));
 window.addEventListener('pagehide', stopCamera);
 document.addEventListener('keydown', event => {
   if (event.ctrlKey || event.altKey || event.metaKey || event.repeat ||
@@ -673,7 +681,8 @@ document.addEventListener('keydown', event => {
 });
 
 paintOpening(byId('opening-stars'), () => openingState !== 'open');
-byId('camera-toggle').hidden = offline;
+byId('camera-toggle').hidden = offline || standalone;
+byId('offline-export').hidden = standalone;
 if ('ontouchstart' in window) byId('hint').textContent = 'Swipe to turn · Two fingers to zoom';
 setGift(viewGift);
 updateSettings();
