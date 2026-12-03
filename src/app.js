@@ -495,6 +495,7 @@ async function addPhotos(files) {
   const selected = [...files].slice(0, maxPhotos - album.photos.length);
   if (!selected.length) return status('This album already has 100 photos.');
   busy = true;
+  scene.show(false);
   const photos = [], failures = [];
   try {
     for (const file of selected) {
@@ -513,6 +514,7 @@ async function addPhotos(files) {
     status('Photos are ready to export, but this browser could not save them.');
   } finally {
     busy = false;
+    scene.show(openingState === 'open');
   }
 }
 

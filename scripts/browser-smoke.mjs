@@ -163,6 +163,8 @@ try {
   assert.deepEqual(faults, []);
   assert.deepEqual(uploads, []);
   results.push('Fresh mobile-sized Chromium context imported the gift and browsed the real photo with touch. No browser exceptions or upload requests.');
+  await mobile.close();
+  await page.bringToFront();
   await page.getByRole('button', { name: 'Back to album' }).click();
   await page.evaluate(() => Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
     configurable: true, value: () => Promise.reject(new DOMException('Test denial', 'NotAllowedError'))
@@ -185,7 +187,7 @@ try {
   assert.equal(await page.evaluate(() => window.testTrack.readyState), 'ended');
   await page.locator('#camera-stop').click();
   await page.getByRole('button', { name: 'Edit album' }).click();
-  await page.locator('#photo-files').setInputFiles(Array.from({ length: 39 }, () => testPhoto));
+  await page.locator('#photo-files').setInputFiles(Array.from({ length: 39 }, (_, i) => ({ ...testPhoto, name: 'winter-' + i + '.png' })));
   await page.locator('#editor-status').filter({ hasText: 'Added 39 photo(s).' }).waitFor({ timeout: 60000 });
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 800 });
