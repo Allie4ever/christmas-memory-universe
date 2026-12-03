@@ -123,6 +123,17 @@ try {
     await offlinePage.getByText('To A test recipient', { exact: true }).waitFor();
     await offlinePage.locator('#seal').click();
     await offlinePage.waitForFunction(() => document.querySelector('audio').currentTime > 0);
+    offlinePage.on('pageerror', error => faults.push(error.message));
+    await offlinePage.locator('#music-controls summary').click();
+    const toggle = offlinePage.locator('#music-play');
+    await toggle.click();
+    await toggle.click();
+    await offlinePage.waitForFunction(() => {
+      const audio = document.querySelector('audio');
+      return !audio.paused && Math.abs(audio.volume - 0.45) < 0.001;
+    });
+    await toggle.click();
+    await offlinePage.waitForFunction(() => document.querySelector('audio').paused);
     await offlinePage.getByRole('button', { name: 'View photos' }).click();
     assert.equal(await offlinePage.locator('#photo-title').innerText(), 'A test memory');
     await offlinePage.close();

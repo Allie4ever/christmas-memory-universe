@@ -236,3 +236,8 @@ export async function validateImageBlob(blob) {
 export function validAudio(file) {
   return file && audioTypes.has(file.type) && file.size > 0 && file.size <= maxAudioBytes;
 }
+
+export function fadeVolume(initial, target, elapsed) {
+  const progress = Math.max(0, Math.min(1, elapsed / 520));
+  return Math.max(0, Math.min(1, initial + (target - initial) * progress));
+}

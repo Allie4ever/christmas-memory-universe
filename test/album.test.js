@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { newAlbum, packAlbum, sanitizeSettings, unpackAlbum } from '../src/album.js';
+import { fadeVolume, newAlbum, packAlbum, sanitizeSettings, unpackAlbum } from '../src/album.js';
 import { zipFiles } from '../src/offline.js';
 
 test('versioned files preserve order, settings, photo content, and music', async () => {
@@ -61,4 +61,11 @@ test('offline package produces a valid ZIP local header, central directory and c
   assert.equal(view.getUint32(directory + 42, true), 0);
   assert.equal(view.getUint32(view.byteLength - 22, true), 0x06054b50);
   assert.equal(view.getUint32(view.byteLength - 6, true), directory);
+});
+
+test('audio fades handle early and late animation frames in both directions', () => {
+  assert.equal(fadeVolume(0, .45, -3), 0);
+  assert.equal(fadeVolume(1, 0, -3), 1);
+  assert.equal(fadeVolume(0, .45, 260), .225);
+  assert.equal(fadeVolume(.45, 0, 650), 0);
 });

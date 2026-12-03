@@ -1,5 +1,5 @@
 import {
-  defaults, loadAlbum, maxPhotos, newAlbum, packAlbum, preparePhoto, sanitizeSettings, saveAlbum,
+  defaults, fadeVolume, loadAlbum, maxPhotos, newAlbum, packAlbum, preparePhoto, sanitizeSettings, saveAlbum,
   unpackAlbum, validAudio, validateImageBlob
 } from './album.js';
 import { drawPolaroid, paintOpening, sampleArt } from './art.js';
@@ -20,7 +20,7 @@ let album = newAlbum();
 let viewGift = query.has('gift') || offline;
 let openingState = 'closed', openingTimer, focusIndex = -1, focusClosing = false, spread = false;
 let storageRevision = 0, writeQueue = Promise.resolve(), busy = false, sceneUpdatePending = false, toastTimer;
-let audioUrl, audioAnimation = 0;
+let audioUrl, audioAnimation = 0, audioRevision = 0, wantsPlayback = false;
 const scene = mountScene(byId('stage'), () => album.settings, focusPhoto);
 const gestures = createGestures(byId('camera'), byId('camera-state'), {
   transform(value) { if (!photoModal.open && !letterModal.open && !editor.open) transform(value); },
@@ -125,6 +125,8 @@ function schedulePhotos() {
 }
 
 function configureAudio() {
+  audioRevision++;
+  wantsPlayback = false;
   cancelAnimationFrame(audioAnimation);
   audio.pause();
   audio.removeAttribute('src');
@@ -139,7 +141,7 @@ function configureAudio() {
 }
 
 function musicLabel() {
-  const label = audio.paused ? 'Play music' : 'Pause music';
+  const label = !wantsPlayback ? 'Play music' : 'Pause music';
   byId('music-play').setAttribute('aria-label', label);
   byId('music-play').title = label;
   byId('music-play').textContent = label;
@@ -149,28 +151,40 @@ function fadeAudio(target, finish = () => {}) {
   cancelAnimationFrame(audioAnimation);
   const start = performance.now(), initial = audio.volume;
   function step(now) {
-    const t = Math.min(1, (now - start) / 520);
-    audio.volume = initial + (target - initial) * t;
-    if (t < 1) audioAnimation = requestAnimationFrame(step);
+    const elapsed = now - start;
+    audio.volume = fadeVolume(initial, target, elapsed);
+    if (elapsed < 520) audioAnimation = requestAnimationFrame(step);
     else finish();
   }
   audioAnimation = requestAnimationFrame(step);
 }
 
 async function playMusic(reportFailure = false) {
-  if (!audioUrl || !audio.paused) return;
+  if (!audioUrl || wantsPlayback) return;
+  const revision = ++audioRevision;
+  wantsPlayback = true;
+  musicLabel();
   cancelAnimationFrame(audioAnimation);
-  audio.volume = 0;
+  if (audio.paused) audio.volume = 0;
   try {
     await audio.play();
-    fadeAudio(album.settings.volume);
+    if (revision === audioRevision) fadeAudio(album.settings.volume);
   } catch {
+    if (revision !== audioRevision) return;
+    wantsPlayback = false;
+    musicLabel();
     if (reportFailure) toast('This browser could not play the selected audio file.');
   }
 }
 
 for (const name of ['play', 'pause']) audio.addEventListener(name, musicLabel);
-listen('music-play', 'click', () => audio.paused ? playMusic(true) : fadeAudio(0, () => audio.pause()));
+listen('music-play', 'click', () => {
+  if (!wantsPlayback) return playMusic(true);
+  audioRevision++;
+  wantsPlayback = false;
+  musicLabel();
+  fadeAudio(0, () => audio.pause());
+});
 function syncMute() {
   byId('music-mute').textContent = audio.muted ? 'Unmute' : 'Mute';
   byId('music-mute').setAttribute('aria-pressed', String(audio.muted));
@@ -182,6 +196,7 @@ function toggleMute() {
 listen('music-mute', 'click', toggleMute);
 listen('gift-volume', 'input', event => {
   cancelAnimationFrame(audioAnimation);
+  if (!wantsPlayback) audio.pause();
   album.settings.volume = audio.volume = Number(event.target.value);
   byId('volume').value = audio.volume;
   persist();
@@ -618,6 +633,8 @@ listen('music-remove', 'click', () => {
   persist();
 });
 listen('volume', 'input', event => {
+  cancelAnimationFrame(audioAnimation);
+  if (!wantsPlayback) audio.pause();
   album.settings.volume = Number(event.target.value);
   audio.volume = album.settings.volume;
   byId('gift-volume').value = audio.volume;
