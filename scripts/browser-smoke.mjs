@@ -73,7 +73,16 @@ try {
   await page.locator('#photo-list details[open]').getByLabel('Date', { exact: true }).fill('2026-12-03');
   await page.locator('#photo-list details[open]').getByLabel('Replace photo').setInputFiles(testPhoto);
   await page.locator('#editor-status').filter({ hasText: 'Photo replaced.' }).waitFor();
-  await page.getByRole('button', { name: 'Move later' }).click();
+  const expanded = page.locator('#photo-list details[open]').filter({ has: page.locator('summary', { hasText: 'A test memory' }) });
+  await expanded.getByLabel('Memory', { exact: true }).fill('A synthetic winter story.');
+  const later = expanded.getByRole('button', { name: 'Move later' });
+  await later.scrollIntoViewIfNeeded();
+  assert.ok(await later.evaluate(button => {
+    const box = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+  }), 'The reorder control must be reachable by pointer.');
+  await later.click();
+  assert.match(await page.locator('#photo-list summary').nth(1).innerText(), /A test memory/);
   await page.locator('#photo-list summary').first().click();
   await page.locator('#photo-list details').first().getByRole('button', { name: 'Delete photo' }).click();
   await page.getByLabel('Friend’s name').fill('A test recipient');
@@ -104,6 +113,8 @@ try {
   assert.equal(await recipient.getByRole('button', { name: 'Edit album' }).count(), 0);
   await recipient.getByRole('button', { name: 'View photos' }).tap();
   await recipient.locator('#photo-title').filter({ hasText: 'A test memory' }).waitFor();
+  assert.equal(await recipient.locator('#photo-story').innerText(), 'A synthetic winter story.');
+  assert.equal(await recipient.locator('#photo-date').innerText(), '2026-12-03');
   assert.deepEqual(faults, []);
   assert.deepEqual(uploads, []);
   results.push('Fresh mobile-sized Chromium context imported the gift and browsed the real photo with touch. No browser exceptions or upload requests.');

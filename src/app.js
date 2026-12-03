@@ -372,6 +372,7 @@ function renderEditor() {
 
 function renderPhotoList(openId) {
   const list = byId('photo-list');
+  const scrollTop = editor.scrollTop;
   list.replaceChildren();
   for (const [index, photo] of album.photos.entries()) {
     const row = document.createElement('details');
@@ -440,6 +441,7 @@ function renderPhotoList(openId) {
     empty.textContent = 'Add photos to decorate the tree.';
     list.append(empty);
   }
+  editor.scrollTop = scrollTop;
 }
 
 function movePhoto(id, delta) {
