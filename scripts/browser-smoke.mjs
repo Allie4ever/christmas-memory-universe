@@ -112,6 +112,11 @@ try {
   execFileSync('unzip', ['-q', await zip.path(), '-d', directory]);
   const offlineServer = spawn('python3', ['-m', 'http.server', '4174', '--bind', '127.0.0.1', '--directory', directory]);
   try {
+    const deadline = Date.now() + 10000;
+    while (!await fetch('http://127.0.0.1:4174/index.html').then(r => r.ok, () => false)) {
+      if (Date.now() >= deadline || offlineServer.exitCode !== null) throw new Error('Offline gift server failed to start.');
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     const offlinePage = await context.newPage();
     await offlinePage.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:4174/') ? route.continue() : route.abort());
     await offlinePage.goto('http://127.0.0.1:4174/?offline');
@@ -158,7 +163,8 @@ try {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 32;
     const stream = canvas.captureStream(5);
-    canvas.getContext('2d').fillRect(0, 0, 32, 32);
+    const tick = setInterval(() => canvas.getContext('2d').fillRect(0, 0, 32, 32), 100);
+    setTimeout(() => clearInterval(tick), 5000);
     window.testTrack = stream.getVideoTracks()[0];
     Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => stream });
   });
