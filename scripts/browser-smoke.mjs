@@ -93,6 +93,35 @@ try {
   await page.getByRole('button', { name: 'Edit album' }).click();
   await page.locator('#photo-list summary').filter({ hasText: 'A test memory' }).waitFor();
   assert.equal(await page.locator('#photo-list summary').count(), 1);
+  // A one-second silent PCM clip exercises decoding without publishing any music.
+  const wav = Buffer.alloc(44 + 16000);
+  wav.write('RIFF'); wav.writeUInt32LE(wav.length - 8, 4); wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34);
+  wav.write('data', 36); wav.writeUInt32LE(16000, 40);
+  await page.locator('#music-file').setInputFiles({ name: 'silence.wav', mimeType: 'audio/wav', buffer: wav });
+  const zipReady = page.waitForEvent('download');
+  await page.locator('#offline-export').click();
+  const zip = await zipReady;
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtemp } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const directory = await mkdtemp(join(tmpdir(), 'cmu-gift-'));
+  execFileSync('unzip', ['-q', await zip.path(), '-d', directory]);
+  const offlineServer = spawn('python3', ['-m', 'http.server', '4174', '--bind', '127.0.0.1', '--directory', directory]);
+  try {
+    const offlinePage = await context.newPage();
+    await offlinePage.route('**/*', route => route.request().url().startsWith('http://127.0.0.1:4174/') ? route.continue() : route.abort());
+    await offlinePage.goto('http://127.0.0.1:4174/?offline');
+    await offlinePage.getByText('To A test recipient', { exact: true }).waitFor();
+    await offlinePage.locator('#seal').click();
+    await offlinePage.waitForFunction(() => document.querySelector('audio').currentTime > 0);
+    await offlinePage.getByRole('button', { name: 'View photos' }).click();
+    assert.equal(await offlinePage.locator('#photo-title').innerText(), 'A test memory');
+    await offlinePage.close();
+  } finally { offlineServer.kill(); }
   const pending = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export album', exact: true }).click();
   const path = await (await pending).path();
@@ -118,6 +147,38 @@ try {
   assert.deepEqual(faults, []);
   assert.deepEqual(uploads, []);
   results.push('Fresh mobile-sized Chromium context imported the gift and browsed the real photo with touch. No browser exceptions or upload requests.');
+  await page.getByRole('button', { name: 'Back to album' }).click();
+  await page.evaluate(() => Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+    configurable: true, value: () => Promise.reject(new DOMException('Test denial', 'NotAllowedError'))
+  }));
+  await page.locator('#camera-toggle').click();
+  await page.getByText('Camera permission was declined.').waitFor();
+  await page.locator('#camera-stop').click();
+  await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 32;
+    const stream = canvas.captureStream(5);
+    canvas.getContext('2d').fillRect(0, 0, 32, 32);
+    window.testTrack = stream.getVideoTracks()[0];
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => stream });
+  });
+  await page.route('https://cdn.jsdelivr.net/**', route => route.abort());
+  await page.locator('#camera-toggle').click();
+  await page.locator('#camera-state').filter({ hasText: 'Hand tracking could not start' }).waitFor();
+  assert.equal(await page.evaluate(() => window.testTrack.readyState), 'ended');
+  await page.locator('#camera-stop').click();
+  await page.getByRole('button', { name: 'Edit album' }).click();
+  await page.locator('#photo-files').setInputFiles(Array.from({ length: 39 }, () => testPhoto));
+  await page.locator('#editor-status').filter({ hasText: 'Added 39 photo(s).' }).waitFor({ timeout: 60000 });
+  for (const width of [390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const last = page.locator('#photo-list details').last();
+    if (!(await last.getAttribute('open') === '')) await last.locator('summary').click();
+    await last.getByRole('button', { name: 'Move earlier' }).click();
+    assert.equal(await page.locator('#photo-list details').count(), 40);
+  }
+  assert.deepEqual(faults, []);
+  assert.deepEqual(uploads, []);
   console.log(results.join('\n'));
 } catch (error) {
   results.push(String(error));
