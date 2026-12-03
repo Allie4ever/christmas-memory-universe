@@ -69,13 +69,13 @@ try {
   await page.locator('#photo-files').setInputFiles([testPhoto, testPhoto]);
   await page.locator('#editor-status').filter({ hasText: 'Added 2 photo(s).' }).waitFor();
   await page.locator('#photo-list summary').first().click();
-  await page.getByLabel('Photo title').fill('A test memory');
-  await page.getByLabel('Date', { exact: true }).fill('2026-12-03');
-  await page.getByLabel('Replace photo').setInputFiles(testPhoto);
+  await page.locator('#photo-list details[open]').getByLabel('Photo title').fill('A test memory');
+  await page.locator('#photo-list details[open]').getByLabel('Date', { exact: true }).fill('2026-12-03');
+  await page.locator('#photo-list details[open]').getByLabel('Replace photo').setInputFiles(testPhoto);
   await page.locator('#editor-status').filter({ hasText: 'Photo replaced.' }).waitFor();
   await page.getByRole('button', { name: 'Move later' }).click();
   await page.locator('#photo-list summary').first().click();
-  await page.getByRole('button', { name: 'Delete photo' }).click();
+  await page.locator('#photo-list details').first().getByRole('button', { name: 'Delete photo' }).click();
   await page.getByLabel('Friend’s name').fill('A test recipient');
   await page.locator('#editor-status').filter({ hasText: 'Saved in this browser.' }).waitFor();
   await page.reload();
