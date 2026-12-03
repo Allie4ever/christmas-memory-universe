@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+private/
+private-photos/
+private-audio/
+local-albums/
+album-exports/
+reference-video/
+*.memoryalbum
+*.local
+*.mp4
+*.mp3
+*.zip
+.DS_Store

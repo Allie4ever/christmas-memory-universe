@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#120c19">
+  <meta name="description" content="An interactive Christmas tree filled with memories, made for someone you love.">
+  <title>Christmas Memory Universe</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main id="experience" inert>
+    <header class="topbar">
+      <button id="home" class="wordmark" aria-label="Return to the envelope"><span aria-hidden="true">✧</span> <span id="album-name">Christmas Memory Universe</span></button>
+      <div class="utility">
+        <details id="music-controls" class="music-controls" hidden>
+          <summary class="icon" aria-label="Music controls" title="Music controls">♫</summary>
+          <div class="music-menu">
+            <button id="music-play" class="plain">Play music</button>
+            <button id="music-mute" class="plain" aria-pressed="false">Mute</button>
+            <label>Volume <input id="gift-volume" type="range" min="0" max="1" step=".05" value=".45"></label>
+          </div>
+        </details>
+        <button id="camera-toggle" class="plain">Hand gestures</button>
+        <button id="edit" class="outline">Edit album</button>
+      </div>
+    </header>
+    <div id="stage" aria-label="Interactive Christmas tree"></div>
+    <div class="copy">
+      <div class="rule" aria-hidden="true"><i></i>✷<i></i></div>
+      <h1 id="greeting"></h1>
+      <p id="dedication"></p>
+      <div class="controls">
+        <button id="transform" class="primary">Explore memories <span aria-hidden="true">✦</span></button>
+        <button id="browse" class="plain">View photos</button>
+      </div>
+    </div>
+    <footer class="foot">
+      <span id="hint">Drag to turn · Scroll to zoom</span>
+      <button id="last-letter" class="plain">One last letter <span aria-hidden="true">✧</span></button>
+    </footer>
+    <aside id="camera-panel" class="camera-panel" hidden>
+      <video id="camera" muted playsinline hidden></video>
+      <output id="camera-state" aria-live="polite"></output>
+      <div class="camera-actions">
+        <button id="camera-preview" class="plain">Show preview</button>
+        <button id="camera-stop" class="plain">Turn off</button>
+      </div>
+      <p>Open palm to scatter · Fist to gather · Move sideways to turn · Pinch to open or close a photo</p>
+    </aside>
+  </main>
+
+  <section id="opening" aria-label="Christmas envelope">
+    <canvas id="opening-stars" aria-hidden="true"></canvas>
+    <div class="opening-content">
+      <p class="opening-caption"><span aria-hidden="true">✧</span> A Christmas keepsake <span aria-hidden="true">✧</span></p>
+      <div class="envelope-wrap">
+        <div class="envelope">
+          <div class="envelope-back"></div>
+          <div class="opening-letter"><span aria-hidden="true">✦</span><p id="opening-message"></p></div>
+          <div class="envelope-front"></div>
+          <div class="envelope-flap"></div>
+          <div id="envelope-to"></div>
+          <button id="seal" aria-label="Open the envelope"><span aria-hidden="true">❋</span></button>
+        </div>
+      </div>
+      <p id="envelope-note"></p>
+      <div class="opening-actions">
+        <button id="open" class="plain">Open the envelope</button>
+        <button id="gift-import" class="plain">Import an album</button>
+      </div>
+    </div>
+    <div class="burst" aria-hidden="true"></div>
+  </section>
+
+  <dialog id="photo-modal" aria-labelledby="photo-title">
+    <button class="close" id="photo-close" aria-label="Close photo">×</button>
+    <button id="previous" class="photo-nav" aria-label="Previous photo">‹</button>
+    <figure id="focused-card">
+      <img id="focused-image" alt="">
+      <figcaption><div id="photo-date"></div><h2 id="photo-title"></h2><p id="photo-story"></p><small id="photo-index"></small></figcaption>
+    </figure>
+    <button id="next" class="photo-nav" aria-label="Next photo">›</button>
+  </dialog>
+  <dialog id="letter-modal" aria-labelledby="letter-title">
+    <button class="close" id="letter-close" aria-label="Close letter">×</button>
+    <article class="letter-paper">
+      <span aria-hidden="true">✧</span><h2 id="letter-title">One last letter</h2><p id="letter-content"></p>
+    </article>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <div class="editor-head"><h2 id="editor-title">Make it yours</h2><button id="editor-close" class="outline">Back to album</button></div>
+    <p class="editor-note">Edits are saved in this browser. Export an album to keep a backup or send it to your friend.</p>
+    <div id="editor-status" role="status"></div>
+    <section class="editor-section">
+      <h3>Photos</h3>
+      <label id="dropzone">Drop photos here or <span>choose files</span><input id="photo-files" type="file" accept="image/*" multiple></label>
+      <div class="editor-actions"><button id="clear-examples" class="plain">Remove sample photos</button></div>
+      <div id="photo-list"></div>
+    </section>
+    <details class="editor-section" open><summary>Envelope and letters</summary><div id="text-settings" class="fields"></div></details>
+    <details class="editor-section"><summary>Tree and atmosphere</summary><div id="visual-settings" class="fields"></div></details>
+    <details class="editor-section">
+      <summary>Music</summary>
+      <div class="fields">
+        <label>Audio file<input id="music-file" type="file" accept="audio/*"></label>
+        <label>Volume<input id="volume" type="range" min="0" max="1" step=".05" value=".45"></label>
+        <button id="music-remove" class="plain">Remove music</button>
+      </div>
+    </details>
+    <section class="editor-section">
+      <h3>Share a gift</h3>
+      <div class="editor-actions">
+        <button id="gift-mode" class="primary">Preview gift</button>
+        <button id="export" class="outline">Export album</button>
+        <button id="offline-export" class="outline">Export offline gift</button>
+        <button id="editor-import" class="plain">Import an album</button>
+        <button id="reset" class="plain danger">Delete local album</button>
+      </div>
+    </section>
+  </dialog>
+  <dialog id="import-modal" aria-labelledby="import-title">
+    <div class="editor-head"><h2 id="import-title">Open a gifted album</h2><button id="import-close" class="outline">Cancel</button></div>
+    <p>Choose the .memoryalbum file your friend sent you. Importing replaces the album saved in this browser.</p>
+    <label class="import-label">Album file<input id="album-file" type="file" accept=".memoryalbum,application/octet-stream"></label>
+    <progress id="import-progress" max="100" value="0" hidden></progress>
+    <p id="import-status" role="status"></p>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+  <audio id="audio" loop preload="none"></audio>
+  <script type="module" src="./src/app.js"></script>
+</body>
+</html>
