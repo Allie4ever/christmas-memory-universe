@@ -662,6 +662,26 @@ listen('project-open', 'click', async () => {
   try { await persist(); await openProject(byId('project-list').value); }
   catch { status('Save failed. Your current project is still open.'); }
 });
+listen('project-delete', 'click', async () => {
+  const option = byId('project-list').selectedOptions[0];
+  if (busy || !option) return;
+  const key = option.value;
+  const fallback = key === 'current' ? ' The original album will return to its sample state.' : '';
+  if (!confirm('Permanently delete “' + option.text + '” and its saved content from this browser?' + fallback)) return;
+  busy = true;
+  try {
+    await writeQueue;
+    await saveAlbum(null, key);
+    if (key === projectKey) {
+      const next = (await listProjects())[0];
+      await openProject(next?.key || 'current');
+    } else {
+      await refreshProjects();
+      status('Project deleted.');
+    }
+  } catch { status('Could not finish deleting the project. Reopen the list to check its status.'); }
+  finally { busy = false; }
+});
 listen('project-new', 'click', async () => {
   if (busy) return;
   const name = prompt('Name your new gift project')?.trim();
@@ -672,7 +692,7 @@ listen('project-new', 'click', async () => {
     const key = crypto.randomUUID();
     const draft = newAlbum();
     draft.settings.name = name;
-    await saveAlbum(draft, key);
+    await saveAlbum(draft, key, true);
     await openProject(key);
   } catch { status('The new project could not be opened.'); }
   finally { busy = false; }
