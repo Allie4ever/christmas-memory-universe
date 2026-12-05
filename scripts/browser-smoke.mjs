@@ -218,6 +218,22 @@ try {
   }
   assert.deepEqual(faults, []);
   assert.deepEqual(uploads, []);
+  await page.locator('#projects summary').click();
+  page.once('dialog', dialog => dialog.accept('Disposable test gift'));
+  await page.locator('#project-new').click();
+  await page.waitForURL(/project=[a-f0-9-]{36}/);
+  await page.locator('#projects summary').click();
+  await page.waitForFunction(() => document.querySelector('#project-list')?.selectedOptions[0]?.text === 'Disposable test gift');
+  page.once('dialog', dialog => dialog.dismiss());
+  await page.locator('#project-delete').click();
+  assert.equal(await page.locator('#project-list option:checked').innerText(), 'Disposable test gift');
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('#project-delete').click();
+  await page.waitForURL(/project=current/);
+  await page.locator('#projects summary').click();
+  await page.waitForFunction(() => document.querySelector('#project-list')?.options.length > 0);
+  assert.equal(await page.locator('#project-list option').allTextContents().then(names => names.includes('Disposable test gift')), false);
+  assert.equal(await page.locator('#photo-list details').count(), 40);
   console.log(results.join('\n'));
 } catch (error) {
   results.push(String(error));

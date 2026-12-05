@@ -170,19 +170,28 @@ export async function loadAlbum(key = 'current') {
   });
 }
 
-export async function saveAlbum(value, key = 'current') {
+export async function saveAlbum(value, key = 'current', creating = false) {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const txn = db.transaction('albums', 'readwrite');
     txn.oncomplete = resolve;
     txn.onabort = () => reject(txn.error || new Error('The save was interrupted.'));
     const store = txn.objectStore('albums');
+    if (value && key !== 'current' && !creating) {
+      const check = store.getKey(key);
+      check.onsuccess = () => {
+        if (check.result === undefined) txn.abort();
+        else write();
+      };
+    } else write();
+    function write() {
     if (value) {
       store.put({...value, schemaVersion: 2}, key);
       store.put({key, name: value.settings.name, updated: Date.now()}, 'project:' + key);
     } else {
       store.delete(key);
       store.delete('project:' + key);
+    }
     }
   });
 }
