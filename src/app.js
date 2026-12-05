@@ -1,5 +1,5 @@
 import {
-  defaults, fadeVolume, loadAlbum, maxPhotos, newAlbum, packAlbum, preparePhoto, sanitizeSettings, saveAlbum,
+  defaults, fadeVolume, listProjects, loadAlbum, maxPhotos, newAlbum, packAlbum, preparePhoto, sanitizeSettings, saveAlbum,
   unpackAlbum, validAudio, validateImageBlob
 } from './album.js';
 import { drawPolaroid, paintOpening, sampleArt } from './art.js';
@@ -13,11 +13,13 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const opening = byId('opening'), photoModal = byId('photo-modal'), editor = byId('editor');
 const letterModal = byId('letter-modal'), importModal = byId('import-modal'), audio = byId('audio');
 const query = new URLSearchParams(location.search);
+const projectKey = /^[a-f0-9-]{36}$/.test(query.get('project')) ? query.get('project') : 'current';
+const embedded = document.getElementById('gift-snapshot');
 const offline = query.has('offline');
 const standalone = document.documentElement.hasAttribute('data-standalone');
 const mediaUrls = new Map();
 let album = newAlbum();
-let viewGift = query.has('gift') || offline;
+let viewGift = Boolean(embedded) || query.has('gift') || offline;
 let openingState = 'closed', openingTimer, focusIndex = -1, focusClosing = false, spread = false;
 let storageRevision = 0, writeQueue = Promise.resolve(), busy = false, sceneUpdatePending = false, toastTimer;
 let audioUrl, audioAnimation = 0, audioRevision = 0, wantsPlayback = false;
@@ -32,7 +34,9 @@ const gestures = createGestures(byId('camera'), byId('camera-state'), {
 });
 
 function setGift(value, historyMode = 'replaceState') {
+  value = Boolean(embedded) || value;
   viewGift = value;
+  if (embedded) byId('gift-import').hidden = true;
   byId('edit').hidden = value;
   const url = new URL(location.href);
   if (value) url.searchParams.set('gift', '');
@@ -75,13 +79,14 @@ function toast(message) {
 }
 
 function persist(value = album) {
+  if (embedded) return Promise.resolve();
   const revision = ++storageRevision;
   const snapshot = value ? {
     settings: { ...value.settings },
     photos: value.photos.map(photo => ({ ...photo })),
     audio: value.audio
   } : null;
-  const write = writeQueue.then(() => saveAlbum(snapshot));
+  const write = writeQueue.then(() => saveAlbum(snapshot, projectKey));
   writeQueue = write.catch(() => {});
   write.then(() => {
     if (revision === storageRevision && editor.open && !busy) status('Saved in this browser.');
@@ -573,6 +578,29 @@ function download(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 25000);
 }
 
+async function exportPersonalGift() {
+  if (busy) return;
+  busy = true;
+  try {
+    const snapshot = packAlbum(album);
+    status('Preparing your personal gift…');
+    const response = await fetch('./gift-runtime.html');
+    if (!response.ok) throw new Error('Gift template unavailable. Reopen the online studio and retry.');
+    const template = await response.text();
+    if (!template.includes('data-standalone')) throw new Error('The gift template could not be loaded.');
+    const reader = new FileReader();
+    const data = await new Promise((resolve, reject) => {
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(snapshot);
+    });
+    const html = template.replace('</head>', () => '<script type="application/octet-stream" id="gift-snapshot">' + data + '</script></head>');
+    download(new Blob([html], { type: 'text/html' }), 'Personal-Gift.html');
+    status('Gift ready. Send the HTML privately. Its media can be extracted.');
+  } catch (error) { status(error.message); }
+  finally { busy = false; }
+}
+
 async function exportFile(asZip) {
   if (busy) return;
   busy = true;
@@ -610,6 +638,45 @@ listen('camera-preview', 'click', () => {
   byId('camera-preview').textContent = video.hidden ? 'Show preview' : 'Hide preview';
 });
 listen('edit', 'click', openEditor);
+async function refreshProjects() {
+  const select = byId('project-list');
+  const projects = await listProjects();
+  if (!projects.some(p => p.key === 'current')) projects.push({key: 'current', name: 'Original album'});
+  select.replaceChildren(...projects.map(p => new Option(p.name, p.key, false, p.key === projectKey)));
+}
+
+async function openProject(key) {
+  const url = new URL(location.href);
+  url.searchParams.set('project', key);
+  url.searchParams.set('studio', '1');
+  location.assign(url);
+}
+
+listen('projects', 'toggle', async () => {
+  if (byId('projects').open) {
+    try { await refreshProjects(); } catch { status('Projects could not be loaded.'); }
+  }
+});
+listen('project-open', 'click', async () => {
+  if (busy) return;
+  try { await persist(); await openProject(byId('project-list').value); }
+  catch { status('Save failed. Your current project is still open.'); }
+});
+listen('project-new', 'click', async () => {
+  if (busy) return;
+  const name = prompt('Name your new gift project')?.trim();
+  if (!name) return;
+  busy = true;
+  try {
+    await persist();
+    const key = crypto.randomUUID();
+    const draft = newAlbum();
+    draft.settings.name = name;
+    await saveAlbum(draft, key);
+    await openProject(key);
+  } catch { status('The new project could not be opened.'); }
+  finally { busy = false; }
+});
 listen('editor-close', 'click', closeEditor);
 listen('photo-files', 'change', event => {
   addPhotos(event.target.files);
@@ -664,6 +731,8 @@ listen('editor-import', 'click', startImport);
 listen('import-close', 'click', () => { if (!busy) importModal.close(); });
 importModal.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
 listen('album-file', 'change', event => importFile(event.target.files[0]));
+listen('personal-export', 'click', exportPersonalGift);
+byId('personal-export').hidden = standalone;
 listen('export', 'click', () => exportFile(false));
 listen('offline-export', 'click', () => exportFile(true));
 
@@ -709,12 +778,16 @@ setGift(viewGift);
 updateSettings();
 updatePhotos();
 try {
-  if (offline) {
+  if (embedded) {
+    const raw = atob(embedded.textContent);
+    album = await unpackAlbum(new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))]), undefined, verifyImportedPhoto);
+    embedded.remove();
+  } else if (offline) {
     const response = await fetch('./gift.memoryalbum');
     if (!response.ok) throw new Error('The gift album file is missing.');
     album = await unpackAlbum(await response.blob(), undefined, verifyImportedPhoto);
   } else {
-    album = await loadAlbum() || album;
+    album = await loadAlbum(projectKey) || album;
   }
   updateSettings();
   updatePhotos();
@@ -723,3 +796,5 @@ try {
   toast(offline ? 'The offline gift could not be opened. Check the extracted files.' :
     'The browser could not restore an album. Any edits can still be exported.');
 }
+
+if (!embedded && !viewGift && query.has('studio')) openEditor();

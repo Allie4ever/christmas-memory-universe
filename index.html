@@ -91,6 +91,11 @@
   <dialog id="editor" aria-labelledby="editor-title">
     <div class="editor-head"><h2 id="editor-title">Make it yours</h2><button id="editor-close" class="outline">Back to album</button></div>
     <p class="editor-note">Edits are saved in this browser. Export an album to keep a backup or send it to your friend.</p>
+    <details class="editor-section" id="projects"><summary>My gift projects</summary>
+      <label>Saved projects<select id="project-list"></select></label>
+      <button id="project-open" class="outline">Open project</button>
+      <button id="project-new" class="outline">Create a new gift</button>
+    </details>
     <div id="editor-status" role="status"></div>
     <section class="editor-section">
       <h3>Photos</h3>
@@ -113,6 +118,7 @@
       <div class="editor-actions">
         <button id="gift-mode" class="primary">Preview gift</button>
         <button id="export" class="outline">Export album</button>
+        <button id="personal-export" class="outline">Export as a Personal Gift</button>
         <button id="offline-export" class="outline">Export offline gift</button>
         <button id="editor-import" class="plain">Import an album</button>
         <button id="reset" class="plain danger">Delete local album</button>

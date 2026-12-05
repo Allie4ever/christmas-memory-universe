@@ -482,6 +482,7 @@ function threeRenderer(T, stage, particles, ornaments) {
 }
 
 async function loadThree() {
+  if (document.documentElement.hasAttribute('data-inline-engine')) return import('cmu-engine');
   const local = document.querySelector('meta[name="cmu-three"]')?.content;
   if (local) return import(new URL(local, document.baseURI));
   return import('https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js');
@@ -500,7 +501,7 @@ export function mountScene(stage, settings, onPhoto) {
   let last = 0, fpsFrames = 0, fpsTime = 0;
   let pointers = new Map(), moved = false, lastDistance = 0;
 
-  if (!document.documentElement.hasAttribute('data-standalone') && !new URLSearchParams(location.search).has('offline')) {
+  if ((document.documentElement.hasAttribute('data-inline-engine') || !document.documentElement.hasAttribute('data-standalone')) && !new URLSearchParams(location.search).has('offline')) {
     loadThree().then(T => {
       const fallback = engine;
       engine = threeRenderer(T, stage, particles, ornaments);

@@ -19,8 +19,18 @@ for (const name of moduleNames) {
 const script = ('const modules = Object.create(null);\n' + scopes.join('\n'))
   .replace(/<\/script/gi, '<\\/script');
 const css = await readFile('src/style.css', 'utf8');
-const page = (await readFile('index.html', 'utf8'))
+let page = (await readFile('index.html', 'utf8'))
   .replace('<html lang="en">', '<html lang="en" data-standalone>')
   .replace('<link rel="stylesheet" href="./src/style.css">', () => '<style>' + css + '</style>')
   .replace('<script type="module" src="./src/app.js"></script>', () => '<script type="module">\n' + script + '\n</script>');
+if (process.env.CMU_THREE_PACKAGE && process.argv[2]?.endsWith('gift-runtime.html')) {
+  const root = process.env.CMU_THREE_PACKAGE;
+  const encode = value => 'data:text/javascript;base64,' + Buffer.from(value).toString('base64');
+  const core = encode(await readFile(root + '/build/three.core.js'));
+  const engine = (await readFile(root + '/build/three.module.js', 'utf8')).replaceAll('./three.core.js', 'cmu-core');
+  const imports = { 'cmu-core': core, 'cmu-engine': encode(engine) };
+  const license = await readFile(root + '/LICENSE', 'utf8');
+  page = page.replace('</head>', () => '<script type="importmap">' + JSON.stringify({imports}) +
+    '</script><!--' + license + '--></head>').replace('data-standalone', 'data-standalone data-inline-engine');
+}
 await writeFile(process.argv[2] || 'dist/Christmas-Memory-Universe.html', page);
