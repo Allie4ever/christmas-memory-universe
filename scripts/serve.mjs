@@ -11,6 +11,7 @@ const types = {
   '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm'
 };
 const exposed = new Set(['index.html','src','vendor','gift.memoryalbum']);
+if (process.argv.includes('--production')) exposed.add('gift-runtime.html');
 createServer(async (request, response) => {
   try {
     const path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
