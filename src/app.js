@@ -817,4 +817,11 @@ try {
     'The browser could not restore an album. Any edits can still be exported.');
 }
 
-if (!embedded && !viewGift && query.has('studio')) openEditor();
+if (!embedded && !viewGift && query.has('studio')) {
+  openingState = 'open';
+  opening.classList.add('exit');
+  opening.inert = true;
+  byId('experience').inert = false;
+  scene.show(true);
+  openEditor();
+}
