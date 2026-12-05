@@ -17,3 +17,6 @@ if (threePath) {
 await writeFile('dist/index.html', index);
 await writeFile('dist/.nojekyll', '');
 console.log('Built the public site in dist/.');
+
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['scripts/standalone.mjs', 'dist/gift-runtime.html']);

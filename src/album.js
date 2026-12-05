@@ -161,24 +161,29 @@ function openDatabase() {
   return database;
 }
 
-export async function loadAlbum() {
+export async function loadAlbum(key = 'current') {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
-    const request = db.transaction('albums').objectStore('albums').get('current');
+    const request = db.transaction('albums').objectStore('albums').get(key);
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
 }
 
-export async function saveAlbum(value) {
+export async function saveAlbum(value, key = 'current') {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const txn = db.transaction('albums', 'readwrite');
     txn.oncomplete = resolve;
     txn.onabort = () => reject(txn.error || new Error('The save was interrupted.'));
     const store = txn.objectStore('albums');
-    if (value) store.put(value, 'current');
-    else store.delete('current');
+    if (value) {
+      store.put({...value, schemaVersion: 2}, key);
+      store.put({key, name: value.settings.name, updated: Date.now()}, 'project:' + key);
+    } else {
+      store.delete(key);
+      store.delete('project:' + key);
+    }
   });
 }
 
@@ -240,4 +245,13 @@ export function validAudio(file) {
 export function fadeVolume(initial, target, elapsed) {
   const progress = Math.max(0, Math.min(1, elapsed / 520));
   return Math.max(0, Math.min(1, initial + (target - initial) * progress));
+}
+
+export async function listProjects() {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const request = db.transaction('albums').objectStore('albums').getAll(IDBKeyRange.bound('project:', 'project:~'));
+    request.onsuccess = () => resolve(request.result.sort((a, b) => b.updated - a.updated));
+    request.onerror = () => reject(request.error);
+  });
 }
