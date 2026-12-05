@@ -109,6 +109,26 @@ try {
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
   const directory = await mkdtemp(join(tmpdir(), 'cmu-gift-'));
+  const htmlReady = page.waitForEvent('download');
+  await page.locator('#personal-export').click();
+  const giftPath = join(directory, 'Synthetic-Gift.html');
+  await (await htmlReady).saveAs(giftPath);
+  const giftContext = await browser.newContext({ offline: true });
+  const gift = await giftContext.newPage();
+  const network = [];
+  gift.on('request', request => { if (/^https?:/.test(request.url())) network.push(request.url()); });
+  gift.on('pageerror', error => faults.push(error.message));
+  await gift.goto(pathToFileURL(giftPath).href);
+  await gift.getByText('To A test recipient', { exact: true }).waitFor();
+  assert.ok(await gift.locator('#gift-import').isHidden());
+  await gift.locator('#seal').click();
+  await gift.locator('#stage[data-renderer="three"] canvas').waitFor();
+  assert.ok(await gift.locator('#edit').isHidden());
+  await gift.getByRole('button', { name: 'View photos' }).click();
+  await gift.locator('#photo-title').filter({ hasText: 'A test memory' }).waitFor();
+  assert.deepEqual(network, []);
+  await giftContext.close();
+  results.push('Self-contained HTML opened offline with the synthetic recipient, photo and WebGL renderer.');
   execFileSync('unzip', ['-q', await zip.path(), '-d', directory]);
   const offlineServer = spawn('python3', ['-m', 'http.server', '4174', '--bind', '127.0.0.1', '--directory', directory]);
   try {
