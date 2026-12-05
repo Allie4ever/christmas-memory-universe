@@ -79,6 +79,7 @@ function toast(message) {
 }
 
 function persist(value = album) {
+  if (embedded) return Promise.resolve();
   const revision = ++storageRevision;
   const snapshot = value ? {
     settings: { ...value.settings },
