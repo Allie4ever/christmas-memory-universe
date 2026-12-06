@@ -93,9 +93,11 @@
     <p class="editor-note">Edits are saved in this browser. Export an album to keep a backup or send it to your friend.</p>
     <details class="editor-section" id="projects"><summary>My gift projects</summary>
       <label>Saved projects<select id="project-list"></select></label>
-      <button id="project-open" class="outline">Open project</button>
-      <button id="project-new" class="outline">Create a new gift</button>
-      <button id="project-delete" class="plain">Delete project</button>
+      <div class="project-actions">
+        <button id="project-open" class="outline">Open project</button>
+        <button id="project-new" class="outline">Create a new gift</button>
+        <button id="project-delete" class="outline danger">Delete project</button>
+      </div>
     </details>
     <div id="editor-status" role="status"></div>
     <section class="editor-section">
